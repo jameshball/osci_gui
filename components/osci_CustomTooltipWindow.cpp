@@ -49,9 +49,15 @@ void CustomTooltipWindow::mouseWheelMove(const juce::MouseEvent&, const juce::Mo
         dismissalMouseEventOccurred = true;
 }
 
-void CustomTooltipWindow::updatePosition(const juce::String& tip, juce::Point<int> pos, juce::Rectangle<int> parentArea)
+void CustomTooltipWindow::updatePosition(const juce::String& tip, juce::Point<int> pos, juce::Rectangle<int> parentArea, juce::Component* beside)
 {
-    setBounds(getLookAndFeel().getTooltipBounds(tip, pos, parentArea));
+    auto bounds = getLookAndFeel().getTooltipBounds(tip, pos, parentArea);
+    if (beside != nullptr) {
+        const auto edge = beside->getScreenBounds();
+        const auto gap = static_cast<int>(beside->getProperties()[besideProperty]);
+        bounds = bounds.withPosition(edge.getRight() + gap, edge.getCentreY() - bounds.getHeight() / 2).constrainedWithin(parentArea);
+    }
+    setBounds(bounds);
     setVisible(true);
 }
 
@@ -61,7 +67,7 @@ void CustomTooltipWindow::displayTip(juce::Point<int> screenPos, const juce::Str
     displayTipInternal(screenPos, tip, ShownManually::yes);
 }
 
-void CustomTooltipWindow::displayTipInternal(juce::Point<int> screenPos, const juce::String& tip, ShownManually shownManually)
+void CustomTooltipWindow::displayTipInternal(juce::Point<int> screenPos, const juce::String& tip, ShownManually shownManually, juce::Component* beside)
 {
     if (!reentrant) {
         juce::ScopedValueSetter<bool> setter(reentrant, true, false);
@@ -76,7 +82,7 @@ void CustomTooltipWindow::displayTipInternal(juce::Point<int> screenPos, const j
                    | juce::ComponentPeer::windowIgnoresKeyPresses
                    | juce::ComponentPeer::windowIgnoresMouseClicks);
 
-        updatePosition(tip, screenPos, juce::Desktop::getInstance().getDisplays().getDisplayForPoint(screenPos)->userArea);
+        updatePosition(tip, screenPos, juce::Desktop::getInstance().getDisplays().getDisplayForPoint(screenPos)->userArea, beside);
 
         toFront(false);
         manuallyShownTip = shownManually == ShownManually::yes ? tip : juce::String();
@@ -152,9 +158,11 @@ void CustomTooltipWindow::timerCallback()
         if (tipChanged || dismissalMouseEventOccurred || mouseMovedQuickly)
             lastCompChangeTime = now;
 
-        const auto showTip = [this, &mouseSource, &mousePos, &newTip] {
-            if (mouseSource.getLastMouseDownPosition() != lastMousePos)
-                displayTipInternal(mousePos.roundToInt(), newTip, ShownManually::no);
+        const auto showTip = [this, &mouseSource, &mousePos, &newTip, newComp] {
+            if (mouseSource.getLastMouseDownPosition() != lastMousePos) {
+                const auto beside = newComp != nullptr && newComp->getProperties().contains(besideProperty);
+                displayTipInternal(mousePos.roundToInt(), newTip, ShownManually::no, beside ? newComp : nullptr);
+            }
         };
 
         if (isVisible() || now < lastHideTime + 500) {

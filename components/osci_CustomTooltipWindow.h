@@ -6,6 +6,10 @@
  */
 class CustomTooltipWindow : public juce::Component, private juce::Timer {
 public:
+    // A component whose properties hold this (a gap in pixels) has its tip
+    // shown beside its right edge, centred on it, rather than at the pointer.
+    static inline const juce::Identifier besideProperty {"tooltipBeside"};
+
     explicit CustomTooltipWindow(int millisecondsBeforeTipAppears = 700);
     ~CustomTooltipWindow() override;
 
@@ -32,14 +36,14 @@ private:
     bool reentrant = false, dismissalMouseEventOccurred = false;
 
     enum ShownManually { yes, no };
-    void displayTipInternal(juce::Point<int>, const juce::String&, ShownManually);
+    void displayTipInternal(juce::Point<int>, const juce::String&, ShownManually, juce::Component* beside = nullptr);
 
     void paint(juce::Graphics&) override;
     void mouseEnter(const juce::MouseEvent&) override;
     void mouseDown(const juce::MouseEvent&) override;
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void timerCallback() override;
-    void updatePosition(const juce::String&, juce::Point<int>, juce::Rectangle<int>);
+    void updatePosition(const juce::String&, juce::Point<int>, juce::Rectangle<int>, juce::Component* beside);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CustomTooltipWindow)
 };
