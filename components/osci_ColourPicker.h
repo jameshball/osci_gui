@@ -5,10 +5,13 @@
 namespace osci {
 // A saturation and brightness square above a hue strip, and the colour as
 // hex to type or paste. Dragging edits live; values stay in 0..1 RGB at full
-// precision.
+// precision, or as hue, saturation and brightness for a caller that keeps
+// those (a grey then keeps its hue).
 class ColourPicker final : public juce::Component {
 public:
     using Rgb = std::array<double, 3>;
+    // Hue (a fraction of a turn), saturation and brightness, each 0..1.
+    using Hsb = std::array<double, 3>;
 
     explicit ColourPicker(Rgb initial) {
         setName("Colour picker");
@@ -32,6 +35,7 @@ public:
         if (part != Part::none && onEnd) { onEnd(); }
     }
     std::function<void(Rgb)> onChange;
+    std::function<void(Hsb)> onChangeHsb;
 
     void setRgb(Rgb rgb) {
         for (auto& channel : rgb) { channel = std::clamp(channel, 0.0, 1.0); }
@@ -55,6 +59,15 @@ public:
         showHex();
         repaint();
     }
+    void setHsb(Hsb value) {
+        const auto turn = std::isfinite(value[0]) ? std::fmod(value[0], 1.0) : 0.0;
+        hue = std::min(turn < 0 ? turn + 1 : turn, 0.9999);
+        saturation = std::clamp(value[1], 0.0, 1.0);
+        brightness = std::clamp(value[2], 0.0, 1.0);
+        showHex();
+        repaint();
+    }
+    Hsb hsb() const { return {hue, saturation, brightness}; }
     Rgb rgb() const {
         const auto sector = std::fmod(hue, 1.0) * 6.0;
         const auto index = static_cast<int>(sector);
@@ -143,6 +156,7 @@ private:
         showHex();
         repaint();
         if (onChange) { onChange(rgb()); }
+        if (onChangeHsb) { onChangeHsb(hsb()); }
     }
     void showHex() {
         const auto picked = rgb();
@@ -162,6 +176,7 @@ private:
         if (onBegin) { onBegin(); }
         setRgb(typed);
         if (onChange) { onChange(typed); }
+        if (onChangeHsb) { onChangeHsb(hsb()); }
         if (onEnd) { onEnd(); }
         hex.selectAll();
     }
