@@ -60,6 +60,7 @@
 #include "components/osci_OverlayListBox.h"
 #include "components/osci_TextEditor.h"
 #include "components/osci_SvgButton.h"
+#include "components/osci_LinkIcons.h"
 #include "components/osci_CloseButton.h"
 #include "components/osci_NotificationComponent.h"
 #include "components/osci_CallOut.h"
