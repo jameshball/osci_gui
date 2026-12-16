@@ -17,7 +17,8 @@ public:
     // How many times slower it runs, to check it frame by frame.
     inline static double slowdown = 1.0;
 
-    explicit Glide(juce::Component& component) : owner(component) {}
+    // `glideMilliseconds`: quicker for a list moved through by held keys.
+    explicit Glide(juce::Component& component, double glideMilliseconds = glideTime) : owner(component), glideDuration(glideMilliseconds) {}
 
     void aim(std::optional<juce::Rectangle<float>> target) {
         const auto time = now();
@@ -72,7 +73,7 @@ private:
     }
     bool update(double time) {
         if (!frames.has_value()) { return false; }
-        const auto glide = progress(time - moveStart, glideTime);
+        const auto glide = progress(time - moveStart, glideDuration);
         const auto fade = progress(time - fadeStart, fadeTime);
         const auto moved = glideCurve(glide);
         current = juce::Rectangle<float>(from.getX() + (to.getX() - from.getX()) * moved, from.getY() + (to.getY() - from.getY()) * moved,
@@ -94,6 +95,7 @@ private:
     }
 
     juce::Component& owner;
+    double glideDuration;
     std::optional<juce::VBlankAttachment> frames;
     juce::Rectangle<float> current, from, to;
     float alphaValue = 0.0f, alphaFrom = 0.0f;

@@ -57,6 +57,7 @@
 #include "components/osci_ToggleAnimationController.h"
 #include "components/osci_HoverFade.h"
 #include "components/osci_Glide.h"
+#include "components/osci_WindowEntrance.h"
 #include "components/osci_HoverAnimationMixin.h"
 #include "components/osci_AnimatedTextButton.h"
 #include "components/osci_OverlayListBox.h"
