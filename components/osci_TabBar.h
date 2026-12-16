@@ -102,8 +102,10 @@ private:
 
         void paintButton(juce::Graphics& g, bool over, bool down) override {
             auto bounds = getLocalBounds().toFloat();
-            if (isEnabled() && (over || down)) {
-                g.setColour(bar.findColour(hoverColourId));
+            // Hover eases in and out; a press shows at once.
+            const auto hover = down && isEnabled() ? 1.0f : HoverFade::amount(*this, isEnabled() && over);
+            if (hover > 0.0f) {
+                g.setColour(bar.findColour(hoverColourId).withMultipliedAlpha(hover));
                 g.fillRoundedRectangle(bounds.reduced(4.0f, 4.0f), 4.0f);
             }
             const bool selected = isFrontTab();
