@@ -22,6 +22,7 @@ private:
 class DownloaderComponent : public juce::Component, public juce::Thread, public juce::URL::DownloadTaskListener {
 public:
     DownloaderComponent();
+    ~DownloaderComponent() override;
 
     void setup(juce::URL url, juce::File file);
     void download();
@@ -48,6 +49,8 @@ private:
     std::unique_ptr<DownloaderThread> downloader;
     
     bool uncompressOnFinish = false;
+    // Set by the worker when it stops for the destructor, before finishing the file.
+    bool interrupted = false;
     int reportedPercent = -1;
     // Made here, on the message thread: the download threads only copy it.
     juce::Component::SafePointer<DownloaderComponent> safeThis { this };

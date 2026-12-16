@@ -5,6 +5,22 @@ DownloaderComponent::DownloaderComponent() : juce::Thread("DownloaderComponent")
     progress_.reset();
 }
 
+DownloaderComponent::~DownloaderComponent() {
+    // The worker and the download both report to this object, so they stop before any
+    // member goes: closing the window mid-download must not leave them running on it.
+    stopThread(-1);
+    if (downloader != nullptr) {
+        // Still connecting, at worst until the connection gives up.
+        downloader->stopThread(-1);
+        downloader.reset();
+    }
+    task.reset();
+    if (interrupted) {
+        // Half a download is no use to anyone.
+        file.deleteFile();
+    }
+}
+
 void DownloaderComponent::setup(juce::URL url, juce::File file) {
     this->url = url;
     this->file = file;
@@ -30,6 +46,11 @@ void DownloaderComponent::run() {
             }
         }
         wait(100);
+    }
+    if (threadShouldExit()) {
+        // Closing: the destructor removes the partial file once the download has stopped.
+        interrupted = true;
+        return;
     }
     threadComplete();
 }
