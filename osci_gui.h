@@ -85,6 +85,7 @@
 #include "components/osci_VolumeComponent.h"
 #include "components/osci_CustomTooltipWindow.h"
 #include "components/osci_ScrollFadeOverlay.h"
+#include "components/osci_SmoothWheel.h"
 #include "components/osci_ScrollFadeViewport.h"
 #include "components/osci_ListBoxScrollFades.h"
 #include "components/osci_ClickAwayUnfocuser.h"
