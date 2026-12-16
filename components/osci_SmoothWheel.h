@@ -16,8 +16,6 @@ namespace osci {
 class SmoothWheel {
 public:
     static constexpr double glide = 150.0;
-    // How many times slower glides run, to check them frame by frame.
-    inline static double slowdown = 1.0;
 
     explicit SmoothWheel(juce::Component& owner) : component(owner) {}
 
@@ -59,7 +57,7 @@ public:
     bool isSlice() const { return sending; }
 
 private:
-    double progress(double now) const { return frames.has_value() ? juce::jlimit(0.0, 1.0, (now - started) / (glide * std::max(1.0, slowdown))) : 1.0; }
+    double progress(double now) const { return frames.has_value() ? juce::jlimit(0.0, 1.0, (now - started) / glide) : 1.0; }
     // Ease-out: most of the movement up front, as the click is felt.
     static double curve(double t) { return 1.0 - std::pow(1.0 - t, 3.0); }
 

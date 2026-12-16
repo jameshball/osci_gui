@@ -17,8 +17,6 @@ namespace osci {
 class HoverFade final : private juce::Timer, private juce::DeletedAtShutdown {
 public:
     static constexpr double fadeIn = 120.0, fadeOut = 160.0;
-    // How many times slower fades run, to check them frame by frame.
-    inline static double slowdown = 1.0;
 
     static float amount(juce::Component& component, bool hovered, int slot = 0) {
         // After shutdown has deleted it, hover just snaps.
@@ -31,7 +29,7 @@ public:
 
 private:
     HoverFade() = default;
-    static double now() { return juce::Time::getMillisecondCounterHiRes() / std::max(1.0, slowdown); }
+    static double now() { return juce::Time::getMillisecondCounterHiRes(); }
     static float ease(float t) { return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t); }
 
     struct Fade {

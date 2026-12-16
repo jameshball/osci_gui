@@ -13,7 +13,6 @@ namespace osci {
 // called on every frame while it moves.
 class WindowEntrance final {
 public:
-    inline static double slowdown = 1.0;
     static constexpr double fadeInTime = 60.0, slideTime = 150.0, fadeOutTime = 80.0;
 
     explicit WindowEntrance(juce::Component& window) : owner(window) {}
@@ -89,7 +88,7 @@ private:
             return done < 1.0f;
         }
     };
-    static double now() { return juce::Time::getMillisecondCounterHiRes() / std::max(1.0, slowdown); }
+    static double now() { return juce::Time::getMillisecondCounterHiRes(); }
     void run() {
         if (!frames.has_value()) { frames.emplace(&owner, [this] { step(); }); }
         step();

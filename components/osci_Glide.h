@@ -14,8 +14,6 @@ namespace osci {
 class Glide final {
 public:
     static constexpr double glideTime = 170.0, fadeTime = 120.0;
-    // How many times slower it runs, to check it frame by frame.
-    inline static double slowdown = 1.0;
 
     // `glideMilliseconds`: quicker for a list moved through by held keys.
     explicit Glide(juce::Component& component, double glideMilliseconds = glideTime) : owner(component), glideDuration(glideMilliseconds) {}
@@ -64,7 +62,7 @@ public:
     std::function<void()> onFrame;
 
 private:
-    static double now() { return juce::Time::getMillisecondCounterHiRes() / std::max(1.0, slowdown); }
+    static double now() { return juce::Time::getMillisecondCounterHiRes(); }
     static float progress(double since, double duration) { return static_cast<float>(juce::jlimit(0.0, 1.0, since / duration)); }
 
     void run() {
