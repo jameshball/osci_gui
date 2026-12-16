@@ -67,11 +67,64 @@ public:
 
     std::function<void(int)> onSelectionChanged;
 
+    // The hover wash and the underline are the bar's, so they glide from
+    // tab to tab: the wash under the pointer, the underline to a new tab.
     void paint(juce::Graphics& g) override {
         PanelHeader::paintBackground(g, getLocalBounds().toFloat(), findColour(backgroundColourId));
+        if (pointer.alpha() > 0.0f) {
+            g.setColour(findColour(hoverColourId).withMultipliedAlpha(pointer.alpha()));
+            g.fillRoundedRectangle(pointer.bounds(), 4.0f);
+        }
+        if (underline.alpha() > 0.0f) {
+            g.setColour(findColour(indicatorColourId).withMultipliedAlpha(underline.alpha()));
+            g.fillRoundedRectangle(underline.bounds(), 1.5f);
+        }
+    }
+    void resized() override {
+        juce::TabbedButtonBar::resized();
+        // Layout moves the underline with its tab without cutting short a glide.
+        // (JUCE lays out before announcing a new tab: until then it stays on the old one.)
+        const auto target = underlineOf(underlineTab >= 0 ? underlineTab : getCurrentTabIndex());
+        if (underline.showing() && target.has_value()) {
+            underline.retarget(*target);
+        } else {
+            underline.snap(target);
+        }
+        auto* over = hovered != nullptr ? hovered.getComponent() : nullptr;
+        if (over != nullptr) { pointer.retarget(over->getBounds().toFloat().reduced(4.0f, 4.0f)); }
     }
 
 private:
+    std::optional<juce::Rectangle<float>> underlineOf(int index) const {
+        auto* tab = getTabButton(index);
+        if (tab == nullptr || tab->getWidth() <= 0) { return std::nullopt; }
+        const auto bounds = tab->getBounds().toFloat();
+        return bounds.withTrimmedLeft(static_cast<float>(tabPadding)).withTrimmedRight(static_cast<float>(tabPadding)).withTop(bounds.getBottom() - 3.0f);
+    }
+    void pointerOn(juce::Component& tab, bool over) {
+        if (over) {
+            hovered = &tab;
+            pointer.aim(tab.getBounds().toFloat().reduced(4.0f, 4.0f));
+        } else if (hovered == &tab) {
+            hovered = nullptr;
+            pointer.aim(std::nullopt);
+        }
+    }
+    // How far the underline has reached a tab, to light its name with it.
+    // Only the tabs it leaves and reaches: one it passes stays as it is.
+    float chosenAmount(const juce::Component& tab) const {
+        auto* current = getTabButton(underlineTab >= 0 ? underlineTab : getCurrentTabIndex());
+        auto* previous = getTabButton(previousTab);
+        if (&tab != current && &tab != previous) { return 0.0f; }
+        const auto bounds = tab.getBounds().toFloat();
+        const auto reach = bounds.getIntersection(underline.bounds().withY(bounds.getY()).withHeight(bounds.getHeight())).getWidth();
+        const auto full = juce::jmax(1.0f, bounds.getWidth() - 2.0f * static_cast<float>(tabPadding));
+        return juce::jlimit(0.0f, 1.0f, reach / full) * underline.alpha();
+    }
+    Glide pointer {*this}, underline {*this};
+    int underlineTab = -1, previousTab = -1;
+    juce::Component::SafePointer<juce::Component> hovered;
+
     int minimumTabLength = 84, tabPadding = 18;
     std::optional<juce::Font> labelFont;
     struct TabLookAndFeel final : osci::LookAndFeel {
@@ -102,20 +155,12 @@ private:
 
         void paintButton(juce::Graphics& g, bool over, bool down) override {
             auto bounds = getLocalBounds().toFloat();
-            // Hover eases in and out; a press shows at once.
-            const auto hover = down && isEnabled() ? 1.0f : HoverFade::amount(*this, isEnabled() && over);
-            if (hover > 0.0f) {
-                g.setColour(bar.findColour(hoverColourId).withMultipliedAlpha(hover));
-                g.fillRoundedRectangle(bounds.reduced(4.0f, 4.0f), 4.0f);
-            }
-            const bool selected = isFrontTab();
-            g.setColour(bar.findColour(selected ? selectedTextColourId : textColourId).withMultipliedAlpha(isEnabled() ? 1.0f : 0.4f));
+            juce::ignoreUnused(over, down);
+            // The bar paints the wash and underline; the name lights as the underline arrives.
+            const auto chosen = bar.chosenAmount(*this);
+            g.setColour(bar.findColour(textColourId).interpolatedWith(bar.findColour(selectedTextColourId), chosen).withMultipliedAlpha(isEnabled() ? 1.0f : 0.4f));
             g.setFont(font());
             g.drawFittedText(getButtonText(), getLocalBounds().reduced(bar.tabPadding, 0).withTrimmedBottom(2), juce::Justification::centred, 1);
-            if (selected) {
-                g.setColour(bar.findColour(indicatorColourId));
-                g.fillRoundedRectangle(bounds.withTrimmedLeft(static_cast<float>(bar.tabPadding)).withTrimmedRight(static_cast<float>(bar.tabPadding)).withTop(bounds.getBottom() - 3.0f), 1.5f);
-            }
             if (hasKeyboardFocus(false) && keyboardFocus) {
                 g.setColour(bar.findColour(indicatorColourId).withAlpha(0.7f));
                 g.drawRoundedRectangle(bounds.reduced(4.0f, 5.0f), 3.0f, 1.0f);
@@ -129,6 +174,15 @@ private:
         }
 
         void focusLost(FocusChangeType) override { repaint(); }
+
+        void buttonStateChanged() override {
+            juce::TabBarButton::buttonStateChanged();
+            const auto over = isOver() && isEnabled();
+            if (over != pointed) {
+                pointed = over;
+                bar.pointerOn(*this, over);
+            }
+        }
 
         void mouseDown(const juce::MouseEvent& event) override {
             keyboardFocus = false;
@@ -164,12 +218,20 @@ private:
             return juce::Font(juce::FontOptions(bar.getLookAndFeel().getTypefaceForFont(requested))).withHeight(14.0f);
         }
         TabBar& bar;
-        bool keyboardFocus = false;
+        bool keyboardFocus = false, pointed = false;
     };
 
     juce::TabBarButton* createTabButton(const juce::String& label, int) override { return new Tab(label, *this); }
 
     void currentTabChanged(int index, const juce::String&) override {
+        // Glides once the bar is showing; it starts where it belongs.
+        previousTab = underlineTab;
+        underlineTab = index;
+        if (underline.showing()) {
+            underline.aim(underlineOf(index));
+        } else {
+            underline.snap(underlineOf(index));
+        }
         if (onSelectionChanged) { onSelectionChanged(index); }
     }
 
