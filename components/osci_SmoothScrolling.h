@@ -7,7 +7,9 @@ namespace osci {
 // them. JUCE moves a view's scroll bar while it handles a wheel event, and a
 // global mouse listener hears the event straight after, before anything is
 // painted. So for a notched click it puts the bar back where it was and
-// glides it to where the click sent it, with SmoothWheel's curve and timing.
+// glides it the way the click sent it, as far as Chrome would scroll (JUCE's
+// own step is a row, or about 9 px a click on macOS), with SmoothWheel's
+// curve and timing.
 // A click while it glides adds to where it was heading; a drag or any other
 // move of the bar stops it there.
 //
@@ -42,7 +44,7 @@ private:
     // now on.
     std::vector<Bar*> barsAround(juce::Component* component);
     Bar& watch(juce::ScrollBar& bar);
-    void glide(Bar& bar, double expected, double now);
+    void glide(Bar& bar, double expected, const juce::MouseWheelDetails& wheel, double now);
     void step(Bar& bar);
     void move(Bar& bar, double start);
     double eased(const Bar& bar, double t) const { return bar.curve != nullptr ? static_cast<double>(bar.curve(static_cast<float>(t))) : t; }

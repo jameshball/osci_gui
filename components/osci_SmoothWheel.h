@@ -84,6 +84,8 @@ public:
         const auto y1 = std::min(1.0, x1 * std::max(slope, freshSlope));
         return juce::Easings::createCubicBezier(static_cast<float>(x1), static_cast<float>(y1), 0.0f, 1.0f);
     }
+    // How far Chrome scrolls for a wheel delta, in pixels.
+    static double pixelsFor(double delta) { return std::abs(delta) / notch * notchPixels; }
     // Chrome's timing: 200 ms for a click's worth, down to 100 ms from 480 px.
     static double durationForPixels(double pixels) { return juce::jlimit(6.0, 12.0, 14.0 - pixels / 60.0) / 60.0 * 1000.0; }
     // Whether the event being handled is one of its slices.

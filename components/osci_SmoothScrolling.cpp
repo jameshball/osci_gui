@@ -76,7 +76,7 @@ void SmoothScrolling::mouseWheelMove(const juce::MouseEvent& event, const juce::
         const auto start = bar->bar->getCurrentRangeStart();
         if (juce::approximatelyEqual(start, was)) { continue; }
         if (glides) {
-            glide(*bar, was, now);
+            glide(*bar, was, wheel, now);
         } else {
             bar->frames.reset();
             bar->settled = start;
@@ -84,9 +84,15 @@ void SmoothScrolling::mouseWheelMove(const juce::MouseEvent& event, const juce::
     }
 }
 
-void SmoothScrolling::glide(Bar& bar, double expected, double now) {
+void SmoothScrolling::glide(Bar& bar, double expected, const juce::MouseWheelDetails& wheel, double now) {
     auto& scrollBar = *bar.bar;
-    const auto jump = scrollBar.getCurrentRangeStart() - expected;
+    // JUCE picked the way; the distance is Chrome's, in the bar's units (a
+    // view's pixels, or a code editor's lines), which its visible part
+    // gives against the bar's length.
+    const auto length = scrollBar.isVertical() ? scrollBar.getHeight() : scrollBar.getWidth();
+    const auto perPixel = length > 0 && scrollBar.getCurrentRangeSize() > 0.0 ? scrollBar.getCurrentRangeSize() / length : 1.0;
+    const auto pixels = SmoothWheel::pixelsFor(std::max(std::abs(wheel.deltaX), std::abs(wheel.deltaY)));
+    const auto jump = std::copysign(pixels * perPixel, scrollBar.getCurrentRangeStart() - expected);
     const auto gliding = bar.frames != nullptr;
     // Where it was heading, from where it is now, at the speed it has.
     const auto t = gliding ? progress(bar, now) : 1.0;
@@ -97,7 +103,7 @@ void SmoothScrolling::glide(Bar& bar, double expected, double now) {
     bar.from = expected;
     bar.started = now;
     const auto distance = bar.target - expected;
-    bar.duration = SmoothWheel::durationForPixels(std::abs(distance));
+    bar.duration = SmoothWheel::durationForPixels(std::abs(distance) / perPixel);
     // Chrome's cap: never so long that it seems to pull back.
     if (std::abs(velocity) > 0.0) { bar.duration = std::min(bar.duration, 2.5 * std::abs(distance) / std::abs(velocity)); }
     bar.curve = SmoothWheel::curveFrom(std::abs(distance) > 0.0 ? velocity / distance * bar.duration : 0.0);
