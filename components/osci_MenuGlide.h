@@ -29,6 +29,19 @@ public:
         }
     }
 
+    // How much of an item the glide covers now, 0 to 1, so its name
+    // brightens with the box rather than with the pointer.
+    static float coverage(const juce::PopupMenu::Item& item) {
+        auto* glide = painting();
+        if (glide == nullptr || glide->lens.alpha() <= 0.0f) { return 0.0f; }
+        auto* holder = glide->holderOf(&item);
+        if (holder == nullptr) { return 0.0f; }
+        const auto place = holder->getBounds().toFloat().reduced(static_cast<float>(insetX), static_cast<float>(insetY));
+        const auto overlap = place.getIntersection(glide->lens.bounds());
+        if (place.isEmpty() || overlap.isEmpty()) { return 0.0f; }
+        return juce::jlimit(0.0f, 1.0f, overlap.getHeight() / place.getHeight()) * glide->lens.alpha();
+    }
+
     void paint(juce::Graphics& g) override {
         painting() = this;
         if (lens.alpha() <= 0.0f) { return; }
@@ -60,15 +73,15 @@ private:
         static MenuGlide* glide = nullptr;
         return glide;
     }
-    // The menu item holding the lit Item: JUCE keeps each Item inside its
-    // item component, so it is the child whose start lies just before it.
-    juce::Component* litComponent() const {
-        if (litItem == nullptr) { return nullptr; }
+    // The menu item holding an Item: JUCE keeps each Item inside its item
+    // component, so it is the child whose start lies just before it.
+    juce::Component* holderOf(const void* item) const {
+        if (item == nullptr) { return nullptr; }
         juce::Component* found = nullptr;
         auto nearest = std::numeric_limits<std::ptrdiff_t>::max();
         for (auto* child : window.getChildren()) {
             if (child == this) { continue; }
-            const auto offset = static_cast<const char*>(litItem) - reinterpret_cast<const char*>(child);
+            const auto offset = static_cast<const char*>(item) - reinterpret_cast<const char*>(child);
             if (offset >= 0 && offset < nearest) {
                 nearest = offset;
                 found = child;
@@ -77,7 +90,7 @@ private:
         return found;
     }
     void follow() {
-        auto* item = litComponent();
+        auto* item = holderOf(litItem);
         if (item != nullptr) {
             const auto target = item->getBounds().toFloat().reduced(static_cast<float>(insetX), static_cast<float>(insetY));
             // The same item moved (the menu scrolled): it follows at once.
