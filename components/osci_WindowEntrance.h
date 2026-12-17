@@ -5,15 +5,16 @@ namespace osci {
 // Brings a window of its own (a list under a field, a call-out) in and out.
 // Coming in it is there almost at once (60 ms), so what it shows is soon
 // readable rather than mixed with what is behind it, while it slides the
-// last few pixels from where it came from (150 ms). Going, it fades where it
-// is (50 ms). Each change starts from wherever it has got to, so it can be
-// turned back at any frame.
+// last few pixels from where it came from (150 ms). Going, it fades as it
+// draws back most of the way it came (120 ms), quicker than it came and
+// long enough to see where it went. Each change starts from wherever it has
+// got to, so it can be turned back at any frame.
 //
 // Its owner places the window and applies offset() and alpha() in onFrame,
 // called on every frame while it moves.
 class WindowEntrance final {
 public:
-    static constexpr double fadeInTime = 60.0, slideTime = 150.0, fadeOutTime = 50.0;
+    static constexpr double fadeInTime = 60.0, slideTime = 150.0, fadeOutTime = 120.0;
 
     explicit WindowEntrance(juce::Component& window) : owner(window) {}
     ~WindowEntrance() { cancelGone(); }
@@ -24,6 +25,7 @@ public:
         const auto time = now();
         // With Reduce motion on, it only fades.
         if (reduceMotion()) { from = {}; }
+        cameFrom = from;
         if (!shown) {
             shown = true;
             alphaValue = {0.0f, 0.0f, 0.0f};
@@ -37,8 +39,9 @@ public:
         cancelGone();
         run();
     }
-    // Fades out where it is, then `hidden` is called (later, not from
-    // inside a frame, so its owner may let the window go).
+    // Fades out, drawing back towards where it came from, then `hidden` is
+    // called (later, not from inside a frame, so its owner may let the
+    // window go).
     void leave(std::function<void()> hidden = {}) {
         gone = std::move(hidden);
         if (!shown) {
@@ -46,9 +49,10 @@ public:
             return;
         }
         const auto time = now();
+        const auto back = cameFrom * (2.0f / 3.0f);
         alphaValue.to(0.0f, time, fadeOutTime, leaveCurve);
-        offsetX.to(offsetX.value, time, 0.0, leaveCurve);
-        offsetY.to(offsetY.value, time, 0.0, leaveCurve);
+        offsetX.to(back.x, time, fadeOutTime, leaveCurve);
+        offsetY.to(back.y, time, fadeOutTime, leaveCurve);
         run();
     }
 
@@ -128,6 +132,7 @@ private:
     std::function<void()> gone;
     std::shared_ptr<bool> pending;
     Eased alphaValue, offsetX, offsetY;
+    juce::Point<float> cameFrom;
     bool shown = false;
     std::function<float(float)> enterCurve = juce::Easings::createCubicBezier(.22f, .8f, .25f, 1.0f);
     std::function<float(float)> leaveCurve = juce::Easings::createCubicBezier(.4f, 0.0f, .2f, 1.0f);
