@@ -3,15 +3,14 @@
 namespace osci {
 
 // A notched mouse wheel moves in coarse steps, so a view jumps with each
-// click. SmoothWheel scrolls as Chrome does on each platform. On Windows and
-// Linux it spreads every click over a short ease-in-out glide (200 ms for
-// one click, down to 100 ms for a big jump), handing its owner the same
-// movement in slices, one a frame; a click that comes while it glides adds
-// to where it was heading and carries on at the speed it had. On macOS,
-// where Chrome leaves the wheel to the system's own acceleration, clicks go
-// straight through. Trackpads and inertia already move smoothly, so they
-// are never taken, nor is anything with Reduce motion (on Windows, "Show
-// animations") off.
+// click. SmoothWheel glides each click as Chrome does on Windows and Linux:
+// a short ease-in-out (200 ms for one click, down to 100 ms for a big
+// jump), with no long tail, handing its owner the same movement in slices,
+// one a frame. A click that comes while it glides adds to where it was
+// heading and carries on at the speed it had. The distance is the
+// platform's own (on macOS, with its wheel acceleration). Trackpads and
+// inertia already move smoothly, so they are never taken, nor is anything
+// with Reduce motion (on Windows, "Show animations") off.
 //
 // In a mouseWheelMove override:
 //     if (smoothWheel.take(event, wheel)) { return; }
@@ -23,10 +22,6 @@ public:
 
     // True when it took the event and will send it on in slices.
     bool take(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) {
-#if JUCE_MAC
-        juce::ignoreUnused(event, wheel);
-        return false;
-#else
         if (sending || wheel.isSmooth || wheel.isInertial || !enabled || reduceMotion()) { return false; }
         const auto size = std::abs(wheel.deltaX) + std::abs(wheel.deltaY);
         if (size <= 0.0f) { return false; }
@@ -66,7 +61,6 @@ public:
         if (!frames.has_value()) { frames.emplace(&component, [this] { step(); }); }
         step();
         return true;
-#endif
     }
     // Off, every event goes straight through (and a glide stops where it is).
     void setEnabled(bool value) {
@@ -86,7 +80,7 @@ private:
         return to > from ? (eased(to) - eased(from)) / (to - from) : 0.0;
     }
     // Chrome's timing for a wheel: 200 ms for a click (about 100 px on
-    // Windows, 120 on Linux), down to 100 ms from four clicks' worth.
+    // Windows, 120 on Linux, 40 a line on macOS), down to 100 ms from 480 px.
     static double durationFor(double distance) {
         const auto pixels = distance / notch * notchPixels;
         return juce::jlimit(6.0, 12.0, 14.0 - pixels / 60.0) / 60.0 * 1000.0;
@@ -137,6 +131,8 @@ private:
     // A click in wheel units, and what Chrome scrolls for one.
 #if JUCE_WINDOWS
     static constexpr double notch = 0.23, notchPixels = 100.0;
+#elif JUCE_MAC
+    static constexpr double notch = 10.0 / 256.0, notchPixels = 40.0;
 #else
     static constexpr double notch = 0.2, notchPixels = 120.0;
 #endif
