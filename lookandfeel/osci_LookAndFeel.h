@@ -333,6 +333,9 @@ public:
 
     // PopupMenu
     void drawPopupMenuBackground(juce::Graphics& g, int width, int height) override;
+    // Every menu's highlight glides from item to item (osci::MenuGlide).
+    void preparePopupMenuWindow(juce::Component& window) override;
+    void drawPopupMenuItemWithOptions(juce::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item& item, const juce::PopupMenu::Options& options) override;
     void drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area,
                            bool isSeparator, bool isActive, bool isHighlighted,
                            bool isTicked, bool hasSubMenu,

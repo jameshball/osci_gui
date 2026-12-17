@@ -224,7 +224,7 @@ void LookAndFeel::applyColours(juce::LookAndFeel& lookAndFeel) {
     // enabling compositor transparency so rounded corners don't show the
     // native window background colour behind them.
     lookAndFeel.setColour(juce::PopupMenu::backgroundColourId, Colours::veryDark().withAlpha((juce::uint8)0xFE));
-    lookAndFeel.setColour(juce::PopupMenu::highlightedBackgroundColourId, Colours::accentColor());
+    lookAndFeel.setColour(juce::PopupMenu::highlightedBackgroundColourId, Colours::accentColor().withAlpha(0.6f));
     lookAndFeel.setColour(juce::TooltipWindow::backgroundColourId, Colours::darker().darker(0.5f));
     lookAndFeel.setColour(juce::TooltipWindow::outlineColourId, Colours::darker());
     lookAndFeel.setColour(juce::TextButton::buttonOnColourId, Colours::darker());
@@ -883,6 +883,19 @@ void LookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int heig
     g.drawRoundedRectangle(bounds.reduced(0.5f), radius, 1.0f);
 }
 
+void LookAndFeel::preparePopupMenuWindow(juce::Component& window) {
+    MenuGlide::attach(window);
+}
+
+// The glide behind paints the highlight, so the item only brightens its name.
+void LookAndFeel::drawPopupMenuItemWithOptions(juce::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item& item, const juce::PopupMenu::Options&) {
+    MenuGlide::painted(item, isHighlighted);
+    const auto lit = isHighlighted && item.isEnabled && !item.isSeparator;
+    const auto colour = item.colour != juce::Colour() ? item.colour : lit ? juce::Colours::white : juce::Colour();
+    const auto hasSubMenu = item.subMenu != nullptr && (item.itemID == 0 || item.subMenu->getNumItems() > 0);
+    drawPopupMenuItem(g, area, item.isSeparator, item.isEnabled, false, item.isTicked, hasSubMenu, item.text, item.shortcutKeyDescription, item.image.get(), colour != juce::Colour() ? &colour : nullptr);
+}
+
 void LookAndFeel::drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int>& area,
                                                bool isSeparator, bool isActive, bool isHighlighted,
                                                bool isTicked, bool hasSubMenu,
@@ -900,7 +913,7 @@ void LookAndFeel::drawPopupMenuItem(juce::Graphics& g, const juce::Rectangle<int
 
     if (isHighlighted && isActive) {
         // Vital-style: accent colour highlight
-        g.setColour(findColour(juce::PopupMenu::highlightedBackgroundColourId).withAlpha(0.6f));
+        g.setColour(findColour(juce::PopupMenu::highlightedBackgroundColourId));
         g.fillRoundedRectangle(r.toFloat(), itemRadius);
     }
 
