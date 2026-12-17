@@ -55,6 +55,7 @@
 #include "components/osci_ParameterContextMenu.h"
 #include "components/osci_BooleanParamCCHelper.h"
 #include "components/osci_ToggleAnimationController.h"
+#include "components/osci_ReduceMotion.h"
 #include "components/osci_HoverFade.h"
 #include "components/osci_Glide.h"
 #include "components/osci_WindowEntrance.h"

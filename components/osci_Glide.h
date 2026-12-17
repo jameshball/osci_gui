@@ -10,7 +10,8 @@ namespace osci {
 // aimed elsewhere while showing, it glides there (170 ms); aimed at nothing,
 // it fades out where it is. Each change starts from wherever it has got to,
 // so it can be interrupted at any frame. While it moves, its owner is
-// repainted every frame (or `onFrame` runs instead).
+// repainted every frame (or `onFrame` runs instead). With Reduce motion on,
+// it moves straight to a new item and only fades.
 class Glide final {
 public:
     static constexpr double glideTime = 170.0, fadeTime = 120.0;
@@ -24,7 +25,7 @@ public:
         const auto showing = target.has_value();
         if (showing == wanted && (!showing || *target == to)) { return; }
         if (showing) {
-            from = alphaValue > 0.0f ? current : *target;
+            from = alphaValue > 0.0f && !reduceMotion() ? current : *target;
             to = *target;
             moveStart = time;
         }

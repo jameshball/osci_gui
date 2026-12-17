@@ -21,7 +21,7 @@ public:
 
     // True when it took the event and will send it on in slices.
     bool take(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) {
-        if (sending || wheel.isSmooth || wheel.isInertial || !enabled) { return false; }
+        if (sending || wheel.isSmooth || wheel.isInertial || !enabled || reduceMotion()) { return false; }
         const auto size = std::abs(wheel.deltaX) + std::abs(wheel.deltaY);
         if (size <= 0.0f) { return false; }
 #if JUCE_WINDOWS

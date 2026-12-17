@@ -110,19 +110,14 @@ private:
             pointer.aim(std::nullopt);
         }
     }
-    // How far the underline has reached a tab, to light its name with it.
-    // Only the tabs it leaves and reaches: one it passes stays as it is.
+    // Whether a tab's name shows chosen: from the click, so the name and the
+    // page agree at once while the underline glides after them.
     float chosenAmount(const juce::Component& tab) const {
         auto* current = getTabButton(underlineTab >= 0 ? underlineTab : getCurrentTabIndex());
-        auto* previous = getTabButton(previousTab);
-        if (&tab != current && &tab != previous) { return 0.0f; }
-        const auto bounds = tab.getBounds().toFloat();
-        const auto reach = bounds.getIntersection(underline.bounds().withY(bounds.getY()).withHeight(bounds.getHeight())).getWidth();
-        const auto full = juce::jmax(1.0f, bounds.getWidth() - 2.0f * static_cast<float>(tabPadding));
-        return juce::jlimit(0.0f, 1.0f, reach / full) * underline.alpha();
+        return &tab == current ? 1.0f : 0.0f;
     }
     Glide pointer {*this}, underline {*this};
-    int underlineTab = -1, previousTab = -1;
+    int underlineTab = -1;
     juce::Component::SafePointer<juce::Component> hovered;
 
     int minimumTabLength = 84, tabPadding = 18;
@@ -156,7 +151,7 @@ private:
         void paintButton(juce::Graphics& g, bool over, bool down) override {
             auto bounds = getLocalBounds().toFloat();
             juce::ignoreUnused(over, down);
-            // The bar paints the wash and underline; the name lights as the underline arrives.
+            // The bar paints the wash and underline; the chosen name lights at once.
             const auto chosen = bar.chosenAmount(*this);
             g.setColour(bar.findColour(textColourId).interpolatedWith(bar.findColour(selectedTextColourId), chosen).withMultipliedAlpha(isEnabled() ? 1.0f : 0.4f));
             g.setFont(font());
@@ -225,7 +220,6 @@ private:
 
     void currentTabChanged(int index, const juce::String&) override {
         // Glides once the bar is showing; it starts where it belongs.
-        previousTab = underlineTab;
         underlineTab = index;
         if (underline.showing()) {
             underline.aim(underlineOf(index));

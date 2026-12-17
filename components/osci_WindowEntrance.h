@@ -6,14 +6,14 @@ namespace osci {
 // Coming in it is there almost at once (60 ms), so what it shows is soon
 // readable rather than mixed with what is behind it, while it slides the
 // last few pixels from where it came from (150 ms). Going, it fades where it
-// is (80 ms). Each change starts from wherever it has got to, so it can be
+// is (50 ms). Each change starts from wherever it has got to, so it can be
 // turned back at any frame.
 //
 // Its owner places the window and applies offset() and alpha() in onFrame,
 // called on every frame while it moves.
 class WindowEntrance final {
 public:
-    static constexpr double fadeInTime = 60.0, slideTime = 150.0, fadeOutTime = 80.0;
+    static constexpr double fadeInTime = 60.0, slideTime = 150.0, fadeOutTime = 50.0;
 
     explicit WindowEntrance(juce::Component& window) : owner(window) {}
     ~WindowEntrance() { cancelGone(); }
@@ -22,6 +22,8 @@ public:
     // placed. Already there or coming, it carries on from where it is.
     void enter(juce::Point<float> from) {
         const auto time = now();
+        // With Reduce motion on, it only fades.
+        if (reduceMotion()) { from = {}; }
         if (!shown) {
             shown = true;
             alphaValue = {0.0f, 0.0f, 0.0f};
