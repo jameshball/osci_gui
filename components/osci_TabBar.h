@@ -107,7 +107,10 @@ private:
             pointer.aim(tab.getBounds().toFloat().reduced(4.0f, 4.0f));
         } else if (hovered == &tab) {
             hovered = nullptr;
-            pointer.aim(std::nullopt);
+            // Between tabs it waits, fading once the pointer leaves them all.
+            juce::Rectangle<int> tabs;
+            for (int index = 0; index < getNumTabs(); ++index) { tabs = tabs.isEmpty() ? getTabButton(index)->getBounds() : tabs.getUnion(getTabButton(index)->getBounds()); }
+            pointer.leave(tabs);
         }
     }
     // Whether a tab's name shows chosen: from the click, so the name and the

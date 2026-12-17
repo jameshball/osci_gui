@@ -8,18 +8,23 @@ namespace osci {
 //
 // Coming from nothing it appears where it is aimed and fades in (120 ms);
 // aimed elsewhere while showing, it glides there (170 ms); aimed at nothing,
-// it fades out where it is. Each change starts from wherever it has got to,
-// so it can be interrupted at any frame. While it moves, its owner is
-// repainted every frame (or `onFrame` runs instead). With Reduce motion on,
-// it moves straight to a new item and only fades.
+// it fades out where it is; left for a gap between items, it stays until the
+// pointer reaches the next item or leaves them all. Each change starts from
+// wherever it has got to, so it can be interrupted at any frame. While it
+// moves, its owner is repainted every frame (or `onFrame` runs instead).
+// With Reduce motion on, it moves straight to a new item and only fades.
 class Glide final {
 public:
     static constexpr double glideTime = 170.0, fadeTime = 120.0;
 
     // `glideMilliseconds`: quicker for a list moved through by held keys.
-    explicit Glide(juce::Component& component, double glideMilliseconds = glideTime) : owner(component), glideDuration(glideMilliseconds) {}
+    explicit Glide(juce::Component& component, double glideMilliseconds = glideTime) : owner(component), glideDuration(glideMilliseconds), watcher(*this) {}
+    ~Glide() {
+        if (watching) { owner.removeMouseListener(&watcher); }
+    }
 
     void aim(std::optional<juce::Rectangle<float>> target) {
+        held.reset();
         const auto time = now();
         update(time);
         const auto showing = target.has_value();
@@ -36,8 +41,21 @@ public:
         }
         run();
     }
+    // The pointer left the item it was aimed at, for a gap between items in
+    // `group` (the area of the owner they share): it stays on that item, to
+    // glide on to the next one, and fades only once the pointer leaves the
+    // group too.
+    void leave(juce::Rectangle<int> group) {
+        if (!wanted) { return; }
+        if (!watching) {
+            owner.addMouseListener(&watcher, true);
+            watching = true;
+        }
+        held = group;
+    }
     // Straight there, as for a layout change rather than a choice.
     void snap(std::optional<juce::Rectangle<float>> target) {
+        held.reset();
         frames.reset();
         wanted = target.has_value();
         alphaValue = alphaFrom = wanted ? 1.0f : 0.0f;
@@ -93,8 +111,24 @@ private:
         }
     }
 
+    // Where the pointer goes, while held between items.
+    struct Watcher final : juce::MouseListener {
+        explicit Watcher(Glide& glide) : owner(glide) {}
+        void mouseMove(const juce::MouseEvent& event) override { owner.pointerAt(event); }
+        void mouseExit(const juce::MouseEvent& event) override { owner.pointerAt(event); }
+        void mouseDrag(const juce::MouseEvent& event) override { owner.pointerAt(event); }
+        Glide& owner;
+    };
+    void pointerAt(const juce::MouseEvent& event) {
+        if (!held.has_value() || held->contains(event.getEventRelativeTo(&owner).getPosition())) { return; }
+        aim(std::nullopt);
+    }
+
     juce::Component& owner;
     double glideDuration;
+    Watcher watcher;
+    std::optional<juce::Rectangle<int>> held;
+    bool watching = false;
     std::optional<juce::VBlankAttachment> frames;
     juce::Rectangle<float> current, from, to;
     float alphaValue = 0.0f, alphaFrom = 0.0f;
