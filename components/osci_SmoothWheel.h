@@ -3,10 +3,11 @@
 namespace osci {
 
 // A notched mouse wheel moves in coarse steps, so a view jumps with each
-// click. SmoothWheel glides each click as Chrome does on Windows and Linux:
-// a short ease-in-out (200 ms for one click, down to 100 ms for a big
-// jump), with no long tail, handing its owner the same movement in slices,
-// one a frame. A click that comes while it glides adds to where it was
+// click. SmoothWheel glides each click as Chromium's impulse scrolling
+// does: it moves at once, at full speed, and slows to a stop (200 ms for
+// one click, down to 100 ms for a big jump), handing its owner the same
+// movement in slices, one a frame. An ease-in would sit still for the
+// first frames, which feels like lag. A click that comes while it glides adds to where it was
 // heading and carries on at the speed it had. The distance is the
 // platform's own (on macOS, with its wheel acceleration). Trackpads and
 // inertia already move smoothly, so they are never taken, nor is anything
@@ -16,20 +17,15 @@ namespace osci {
 //     if (smoothWheel.take(event, wheel)) { return; }
 //     ...handle the event as before...
 // The slices arrive through the same override, marked so take() passes them.
+// Anything with a scroll bar glides without this (see SmoothScrolling); it
+// is for views that scroll themselves.
 class SmoothWheel {
 public:
     explicit SmoothWheel(juce::Component& owner) : component(owner) {}
 
     // True when it took the event and will send it on in slices.
     bool take(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) {
-        if (sending || wheel.isSmooth || wheel.isInertial || !enabled || reduceMotion()) { return false; }
-        const auto size = std::abs(wheel.deltaX) + std::abs(wheel.deltaY);
-        if (size <= 0.0f) { return false; }
-#if JUCE_WINDOWS
-        // Windows doesn't say which wheels are smooth: a click is about 0.23
-        // here, and a precision touchpad sends far smaller steps, which pass.
-        if (size < 0.1f) { return false; }
-#endif
+        if (sending || !enabled || !glides(wheel)) { return false; }
         // A different gesture (another modifier, say) finishes the last one first.
         if (frames.has_value() && event.mods.getRawFlags() != mods.getRawFlags()) { finish(); }
         const auto now = juce::Time::getMillisecondCounterHiRes();
@@ -52,8 +48,7 @@ public:
         // Chrome's cap: never so long that it seems to pull back.
         if (speed > 0.0) { duration = std::min(duration, 2.5 * std::sqrt(lengthSquared) / speed); }
         // The curve starts at the speed it had, along where it now heads.
-        const auto startSlope = lengthSquared > 0.0 ? juce::jlimit(-1000.0, 1000.0, (velocityX * totalX + velocityY * totalY) / lengthSquared * duration) : 0.0;
-        curve = juce::Easings::createCubicBezier(0.42f, static_cast<float>(0.42 * startSlope), 0.58f, 1.0f);
+        curve = curveFrom(lengthSquared > 0.0 ? (velocityX * totalX + velocityY * totalY) / lengthSquared * duration : 0.0);
         started = now;
         position = event.position;
         mods = event.mods;
@@ -68,6 +63,29 @@ public:
         if (!enabled) { finish(); }
     }
     bool gliding() const { return frames.has_value(); }
+
+    // Whether a wheel event is a notched click, which glides. Trackpads and
+    // inertia already move smoothly, and Reduce motion keeps the jump.
+    static bool glides(const juce::MouseWheelDetails& wheel) {
+        if (wheel.isSmooth || wheel.isInertial || reduceMotion()) { return false; }
+        const auto size = std::abs(wheel.deltaX) + std::abs(wheel.deltaY);
+#if JUCE_WINDOWS
+        // Windows doesn't say which wheels are smooth: a click is about 0.23
+        // here, and a precision touchpad sends far smaller steps, which pass.
+        return size >= 0.1f;
+#else
+        return size > 0.0f;
+#endif
+    }
+    // Chromium's impulse curve, starting at `slope` (the speed it already
+    // had, as a fraction of the distance per duration) or faster.
+    static std::function<float(float)> curveFrom(double slope) {
+        constexpr double x1 = 0.25, freshSlope = 3.0;
+        const auto y1 = std::min(1.0, x1 * std::max(slope, freshSlope));
+        return juce::Easings::createCubicBezier(static_cast<float>(x1), static_cast<float>(y1), 0.0f, 1.0f);
+    }
+    // Chrome's timing: 200 ms for a click's worth, down to 100 ms from 480 px.
+    static double durationForPixels(double pixels) { return juce::jlimit(6.0, 12.0, 14.0 - pixels / 60.0) / 60.0 * 1000.0; }
     // Whether the event being handled is one of its slices.
     bool isSlice() const { return sending; }
 
@@ -79,12 +97,8 @@ private:
         const auto from = std::max(0.0, t - step), to = std::min(1.0, t + step);
         return to > from ? (eased(to) - eased(from)) / (to - from) : 0.0;
     }
-    // Chrome's timing for a wheel: 200 ms for a click (about 100 px on
-    // Windows, 120 on Linux, 40 a line on macOS), down to 100 ms from 480 px.
-    static double durationFor(double distance) {
-        const auto pixels = distance / notch * notchPixels;
-        return juce::jlimit(6.0, 12.0, 14.0 - pixels / 60.0) / 60.0 * 1000.0;
-    }
+    // A click is about 100 px on Windows, 120 on Linux, 40 a line on macOS.
+    static double durationFor(double distance) { return durationForPixels(distance / notch * notchPixels); }
 
     void step() {
         const auto t = progress(juce::Time::getMillisecondCounterHiRes());

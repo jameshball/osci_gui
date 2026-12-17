@@ -49,6 +49,7 @@
 #include <melatonin_blur/melatonin_blur.h>
 #include <osci_render_core/osci_render_core.h>
 
+#include "components/osci_SmoothScrolling.h"
 #include "lookandfeel/osci_LookAndFeel.h"
 #include "lookandfeel/osci_OverlayLookAndFeel.h"
 #include "components/osci_ContextMenuLabel.h"

@@ -350,6 +350,10 @@ protected:
     juce::Typeface::Ptr regularTypeface;
     juce::Typeface::Ptr boldTypeface;
     juce::Typeface::Ptr italicTypeface;
+
+private:
+    // Every app's windows use this look, so its mouse wheels all glide.
+    juce::SharedResourcePointer<SmoothScrolling> smoothScrolling;
 };
 
 } // namespace osci

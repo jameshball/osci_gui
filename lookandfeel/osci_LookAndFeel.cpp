@@ -890,7 +890,8 @@ void LookAndFeel::preparePopupMenuWindow(juce::Component& window) {
 // The glide behind paints the highlight; an item's name brightens as the
 // glide covers it, so the two move together.
 void LookAndFeel::drawPopupMenuItemWithOptions(juce::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item& item, const juce::PopupMenu::Options&) {
-    MenuGlide::painted(item, isHighlighted);
+    // A separator or a disabled item never takes the highlight; it stays on the last item.
+    MenuGlide::painted(item, isHighlighted && item.isEnabled && !item.isSeparator);
     const auto covered = item.isEnabled && !item.isSeparator ? MenuGlide::coverage(item) : 0.0f;
     const auto colour = item.colour != juce::Colour() ? item.colour : covered > 0.0f ? Colours::text().withAlpha(0.88f).interpolatedWith(juce::Colours::white, covered) : juce::Colour();
     const auto hasSubMenu = item.subMenu != nullptr && (item.itemID == 0 || item.subMenu->getNumItems() > 0);

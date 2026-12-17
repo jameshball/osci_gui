@@ -15,6 +15,7 @@
 #include "components/osci_UndoHistory.cpp"
 #include "components/osci_UndoRedoComponent.cpp"
 #include "components/osci_Reveal.cpp"
+#include "components/osci_SmoothScrolling.cpp"
 #include "components/osci_ReduceMotion.cpp"
 #include "components/osci_ToggleAnimationController.cpp"
 #include "components/osci_HoverAnimationMixin.cpp"

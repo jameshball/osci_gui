@@ -46,17 +46,12 @@ public:
     }
 
     void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override {
-        // A mouse wheel's clicks glide rather than jump.
-        if (smoothWheel.take(e, wheel)) {
-            return;
-        }
-
         if (getHorizontalScrollBar().isVisible()) {
             const auto horizontalDelta = std::abs(wheel.deltaX) > std::abs(wheel.deltaY) ? wheel.deltaX : wheel.deltaY;
 
             if (std::abs(horizontalDelta) > 0.0f) {
-                // As far as the scroll bar would move for the wheel, but kept
-                // to fractions of a pixel, so a glide's small slices add up.
+                // As far as the scroll bar would move for the wheel, kept to
+                // fractions of a pixel, so a trackpad's small steps add up.
                 const auto pixels = horizontalDelta * 10.0 * getHorizontalScrollBar().getSingleStepSize() + carryX;
                 const auto whole = juce::roundToInt(pixels);
                 carryX = pixels - whole;
@@ -67,9 +62,6 @@ public:
 
         juce::Viewport::mouseWheelMove(e, wheel);
     }
-
-    // Whether a mouse wheel's clicks glide (on by default).
-    void setSmoothWheel(bool shouldGlide) { smoothWheel.setEnabled(shouldGlide); }
 
     void childBoundsChanged(juce::Component* child) override {
         juce::Viewport::childBoundsChanged(child);
@@ -107,7 +99,6 @@ public:
 
 private:
     ScrollFadeOverlay overlay;
-    SmoothWheel smoothWheel { *this };
     double carryX = 0.0;
     bool enableTop { true };
     bool enableBottom { true };
