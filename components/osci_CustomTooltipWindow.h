@@ -4,7 +4,7 @@
  * Custom TooltipWindow without drop shadow support to prevent Windows DirectComposition errors.
  * This is a simplified version that always adds tooltips to the desktop (no parent component).
  */
-class CustomTooltipWindow : public juce::Component, private juce::Timer {
+class CustomTooltipWindow : public juce::Component, private juce::Timer, private juce::ComponentListener {
 public:
     // A component whose properties hold this (a gap in pixels) has its tip
     // shown beside its right edge, centred on it, rather than at the pointer.
@@ -29,6 +29,10 @@ public:
 
 private:
     juce::Point<float> lastMousePos;
+    // What a tip shown beside a control is beside: the tip follows it as it
+    // moves or resizes (a strip widening under the pointer, say).
+    juce::Component::SafePointer<juce::Component> besideComponent;
+    juce::Point<int> tipScreenPos;
     juce::Component::SafePointer<juce::Component> lastComponentUnderMouse;
     juce::String tipShowing, lastTipUnderMouse, manuallyShownTip;
     int millisecondsBeforeTipAppears;
@@ -44,6 +48,8 @@ private:
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void timerCallback() override;
     void updatePosition(const juce::String&, juce::Point<int>, juce::Rectangle<int>, juce::Component* beside);
+    void follow(juce::Component* beside);
+    void componentMovedOrResized(juce::Component&, bool wasMoved, bool wasResized) override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CustomTooltipWindow)
 };

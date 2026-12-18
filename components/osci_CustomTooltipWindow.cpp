@@ -18,6 +18,7 @@ CustomTooltipWindow::CustomTooltipWindow(int delayMs)
 CustomTooltipWindow::~CustomTooltipWindow()
 {
     hideTip();
+    follow(nullptr);
     juce::Desktop::getInstance().removeGlobalMouseListener(this);
 }
 
@@ -49,16 +50,38 @@ void CustomTooltipWindow::mouseWheelMove(const juce::MouseEvent&, const juce::Mo
         dismissalMouseEventOccurred = true;
 }
 
-void CustomTooltipWindow::updatePosition(const juce::String& tip, juce::Point<int> pos, juce::Rectangle<int> parentArea, juce::Component* beside)
-{
-    auto bounds = getLookAndFeel().getTooltipBounds(tip, pos, parentArea);
+// Positions come in screen coordinates (the app's interface size applied);
+// the tip lays itself out in its own, at the scale of what it describes.
+void CustomTooltipWindow::updatePosition(const juce::String& tip, juce::Point<int> screenPos, juce::Rectangle<int> screenArea, juce::Component* beside) {
+    const auto toOwn = juce::Desktop::getInstance().getGlobalScaleFactor() / getDesktopScaleFactor();
+    const auto parentArea = (screenArea.toFloat() * toOwn).toNearestInt();
+    auto bounds = getLookAndFeel().getTooltipBounds(tip, (screenPos.toFloat() * toOwn).roundToInt(), parentArea);
     if (beside != nullptr) {
-        const auto edge = beside->getScreenBounds();
+        const auto edge = (beside->getScreenBounds().toFloat() * toOwn).toNearestInt();
         const auto gap = static_cast<int>(beside->getProperties()[besideProperty]);
         bounds = bounds.withPosition(edge.getRight() + gap, edge.getCentreY() - bounds.getHeight() / 2).constrainedWithin(parentArea);
     }
     setBounds(bounds);
     setVisible(true);
+}
+
+void CustomTooltipWindow::follow(juce::Component* beside) {
+    if (besideComponent.getComponent() == beside) {
+        return;
+    }
+    if (besideComponent != nullptr) {
+        besideComponent->removeComponentListener(this);
+    }
+    besideComponent = beside;
+    if (beside != nullptr) {
+        beside->addComponentListener(this);
+    }
+}
+
+void CustomTooltipWindow::componentMovedOrResized(juce::Component& component, bool, bool) {
+    if (&component == besideComponent.getComponent() && isVisible() && tipShowing.isNotEmpty()) {
+        updatePosition(tipShowing, tipScreenPos, juce::Desktop::getInstance().getDisplays().getDisplayForPoint(tipScreenPos)->userArea, &component);
+    }
 }
 
 void CustomTooltipWindow::displayTip(juce::Point<int> screenPos, const juce::String& tip)
@@ -82,6 +105,8 @@ void CustomTooltipWindow::displayTipInternal(juce::Point<int> screenPos, const j
                    | juce::ComponentPeer::windowIgnoresKeyPresses
                    | juce::ComponentPeer::windowIgnoresMouseClicks);
 
+        tipScreenPos = screenPos;
+        follow(beside);
         updatePosition(tip, screenPos, juce::Desktop::getInstance().getDisplays().getDisplayForPoint(screenPos)->userArea, beside);
 
         toFront(false);
@@ -109,6 +134,7 @@ void CustomTooltipWindow::hideTip()
         manuallyShownTip = {};
         dismissalMouseEventOccurred = false;
 
+        follow(nullptr);
         removeFromDesktop();
         setVisible(false);
 
@@ -116,12 +142,14 @@ void CustomTooltipWindow::hideTip()
     }
 }
 
-float CustomTooltipWindow::getDesktopScaleFactor() const
-{
-    if (lastComponentUnderMouse != nullptr)
-        return juce::Component::getApproximateScaleFactorForComponent(lastComponentUnderMouse);
-
-    return juce::Component::getDesktopScaleFactor();
+// The scale of what the tip describes: the interface size and any editor
+// scaling. (JUCE's helper leaves the interface size out of it.)
+float CustomTooltipWindow::getDesktopScaleFactor() const {
+    const auto global = juce::Desktop::getInstance().getGlobalScaleFactor();
+    if (lastComponentUnderMouse != nullptr) {
+        return juce::Component::getApproximateScaleFactorForComponent(lastComponentUnderMouse) * global;
+    }
+    return global;
 }
 
 std::unique_ptr<juce::AccessibilityHandler> CustomTooltipWindow::createAccessibilityHandler()
