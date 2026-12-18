@@ -79,6 +79,10 @@ public:
     bool moving() const { return frames.has_value(); }
 
     std::function<void()> onFrame;
+    // Each frame repaints only where it was and where it is now (grown by
+    // `padding` for what is drawn round it), not all of its component: for
+    // an owner whose paint depends on nothing else it moves.
+    void repaintOnlyItsArea(float padding = 2.0f) { areaPadding = padding; }
 
 private:
     static double now() { return juce::Time::getMillisecondCounterHiRes(); }
@@ -106,6 +110,11 @@ private:
     void repaintOwner() {
         if (onFrame) {
             onFrame();
+        } else if (areaPadding.has_value()) {
+            const auto now = alphaValue > 0.0f ? current.expanded(*areaPadding).getSmallestIntegerContainer() : juce::Rectangle<int>();
+            const auto area = painted.isEmpty() ? now : now.isEmpty() ? painted : painted.getUnion(now);
+            if (!area.isEmpty()) { owner.repaint(area); }
+            painted = now;
         } else {
             owner.repaint();
         }
@@ -129,6 +138,8 @@ private:
     Watcher watcher;
     std::optional<juce::Rectangle<int>> held;
     bool watching = false;
+    std::optional<float> areaPadding;
+    juce::Rectangle<int> painted;
     std::optional<juce::VBlankAttachment> frames;
     juce::Rectangle<float> current, from, to;
     float alphaValue = 0.0f, alphaFrom = 0.0f;
