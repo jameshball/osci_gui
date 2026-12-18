@@ -57,15 +57,9 @@ public:
     }
 
     void paint(juce::Graphics& g) override {
-        const auto progress = (now() - start) / duration;
-        // In over the first tenth, held to halfway, then out.
-        const auto in = easeOutCubic(progress / 0.1);
-        const auto out = progress < 0.5 ? 1.0 : 1.0 - easeOutCubic((progress - 0.5) / 0.5);
-        const auto alpha = static_cast<float>(in * out);
+        const auto [alpha, spread] = look();
         if (alpha <= 0.0f) { return; }
         g.reduceClipRegion(clip);
-        // Settles in from a little outside, as a browser's find mark does.
-        const auto spread = static_cast<float>((1.0 - in) * 6.0);
         // Clear of the target's own outline (a focused field's), so the two read apart.
         const auto box = ring.toFloat().expanded(3.0f + spread);
         g.setColour(colour.withAlpha(0.12f * alpha));
@@ -81,6 +75,16 @@ public:
 private:
     static constexpr int reach = 12;
 
+    // How strong it is and how far out it stands, now.
+    std::pair<float, float> look() const {
+        const auto progress = (now() - start) / duration;
+        // In over the first tenth, held to halfway, then out.
+        const auto in = easeOutCubic(progress / 0.1);
+        const auto out = progress < 0.5 ? 1.0 : 1.0 - easeOutCubic((progress - 0.5) / 0.5);
+        // Settles in from a little outside, as a browser's find mark does.
+        return {static_cast<float>(in * out), static_cast<float>((1.0 - in) * 6.0)};
+    }
+
     void timerCallback() override {
         auto* top = getParentComponent();
         if (target == nullptr || top == nullptr || !target->isShowing() || now() - start > duration) {
@@ -89,7 +93,12 @@ private:
             juce::MessageManager::callAsync([self = juce::Component::SafePointer<Mark>(this)] { delete self.getComponent(); });
             return;
         }
+        const auto before = std::make_pair(getBounds(), ring);
         follow();
+        // While it holds still, nothing to draw again.
+        const auto current = look();
+        if (current == shown && before == std::make_pair(getBounds(), ring)) { return; }
+        shown = current;
         repaint();
     }
 
@@ -113,6 +122,7 @@ private:
     float radius;
     double duration, start;
     juce::Rectangle<int> ring, clip;
+    std::pair<float, float> shown;
 };
 
 // Over the window's content, never among a window's own parts (its title
