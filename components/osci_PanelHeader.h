@@ -13,15 +13,23 @@ public:
         setInterceptsMouseClicks(false, false);
     }
 
-    static void paintBackground(juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour colour = Colours::veryDark()) {
+    // `roundedFoot`: false squares the bottom corners, for a header that
+    // meets its panel's content rather than standing apart from it.
+    static void paintBackground(juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour colour = Colours::veryDark(), bool roundedFoot = true) {
         g.setColour(colour);
         g.fillRoundedRectangle(bounds, (float)osci::LookAndFeel::RECT_RADIUS);
+        if (!roundedFoot) { g.fillRect(bounds.withTop(bounds.getCentreY())); }
+    }
+
+    void setRoundedFoot(bool rounded) {
+        roundedFoot = rounded;
+        repaint();
     }
 
     juce::Rectangle<int> contentBounds() const { return getLocalBounds().reduced(8, 3); }
 
     void paint(juce::Graphics& g) override {
-        paintBackground(g, getLocalBounds().toFloat());
+        paintBackground(g, getLocalBounds().toFloat(), Colours::veryDark(), roundedFoot);
         g.setColour(Colours::text());
         g.setFont(juce::Font(juce::FontOptions(15.0f)));
         g.drawText(text, contentBounds(), juce::Justification::centredLeft);
@@ -29,6 +37,7 @@ public:
 
 private:
     juce::String text;
+    bool roundedFoot = true;
 };
 
 } // namespace osci

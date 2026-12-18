@@ -34,6 +34,12 @@ public:
         juce::TabbedButtonBar::addTab(label, juce::Colours::transparentBlack, -1);
     }
 
+    // False squares the bar's bottom corners (PanelHeader::setRoundedFoot).
+    void setRoundedFoot(bool rounded) {
+        roundedFoot = rounded;
+        repaint();
+    }
+
     void setTabEnabled(int index, bool enabled) {
         auto* tab = getTabButton(index);
         if (tab != nullptr) { tab->setEnabled(enabled); }
@@ -70,7 +76,7 @@ public:
     // The hover wash and the underline are the bar's, so they glide from
     // tab to tab: the wash under the pointer, the underline to a new tab.
     void paint(juce::Graphics& g) override {
-        PanelHeader::paintBackground(g, getLocalBounds().toFloat(), findColour(backgroundColourId));
+        PanelHeader::paintBackground(g, getLocalBounds().toFloat(), findColour(backgroundColourId), roundedFoot);
         if (pointer.alpha() > 0.0f) {
             g.setColour(findColour(hoverColourId).withMultipliedAlpha(pointer.alpha()));
             g.fillRoundedRectangle(pointer.bounds(), 4.0f);
@@ -122,6 +128,7 @@ private:
     Glide pointer {*this}, underline {*this};
     int underlineTab = -1;
     juce::Component::SafePointer<juce::Component> hovered;
+    bool roundedFoot = true;
 
     int minimumTabLength = 84, tabPadding = 18;
     std::optional<juce::Font> labelFont;
