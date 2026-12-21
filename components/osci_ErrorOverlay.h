@@ -84,6 +84,13 @@ public:
         return rawOverlay;
     }
 
+    void setButtonText(int buttonIndex, const juce::String& text) {
+        if (juce::isPositiveAndBelow(buttonIndex, static_cast<int>(buttons.size()))) {
+            buttons[static_cast<size_t>(buttonIndex)]->setButtonText(text);
+            buttons[static_cast<size_t>(buttonIndex)]->setTitle(text);
+        }
+    }
+
 private:
     class IconComponent final : public juce::Component {
     public:
