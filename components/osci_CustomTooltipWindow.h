@@ -9,6 +9,10 @@ public:
     // A component whose properties hold this (a gap in pixels) has its tip
     // shown beside its right edge, centred on it, rather than at the pointer.
     static inline const juce::Identifier besideProperty {"tooltipBeside"};
+    // A component whose properties hold this (a gap in pixels) is there for
+    // its tip, as a "?" is: shown at once, above it (clear of what comes
+    // next), and clicking it doesn't put the tip away.
+    static inline const juce::Identifier explainsProperty {"tooltipExplains"};
 
     explicit CustomTooltipWindow(int millisecondsBeforeTipAppears = 700);
     ~CustomTooltipWindow() override;
@@ -32,6 +36,7 @@ private:
     // What a tip shown beside a control is beside: the tip follows it as it
     // moves or resizes (a strip widening under the pointer, say).
     juce::Component::SafePointer<juce::Component> besideComponent;
+    static bool explains(const juce::Component* component) { return component != nullptr && component->getProperties().contains(explainsProperty); }
     juce::Point<int> tipScreenPos;
     juce::Component::SafePointer<juce::Component> lastComponentUnderMouse;
     juce::String tipShowing, lastTipUnderMouse, manuallyShownTip;

@@ -38,9 +38,9 @@ void CustomTooltipWindow::mouseEnter(const juce::MouseEvent& e)
         hideTip();
 }
 
-void CustomTooltipWindow::mouseDown(const juce::MouseEvent&)
+void CustomTooltipWindow::mouseDown(const juce::MouseEvent& e)
 {
-    if (isVisible())
+    if (isVisible() && !explains(e.eventComponent))
         dismissalMouseEventOccurred = true;
 }
 
@@ -58,8 +58,13 @@ void CustomTooltipWindow::updatePosition(const juce::String& tip, juce::Point<in
     auto bounds = getLookAndFeel().getTooltipBounds(tip, (screenPos.toFloat() * toOwn).roundToInt(), parentArea);
     if (beside != nullptr) {
         const auto edge = (beside->getScreenBounds().toFloat() * toOwn).toNearestInt();
-        const auto gap = static_cast<int>(beside->getProperties()[besideProperty]);
-        bounds = bounds.withPosition(edge.getRight() + gap, edge.getCentreY() - bounds.getHeight() / 2).constrainedWithin(parentArea);
+        if (explains(beside)) {
+            const auto gap = static_cast<int>(beside->getProperties()[explainsProperty]);
+            bounds = bounds.withPosition(edge.getX(), edge.getY() - gap - bounds.getHeight()).constrainedWithin(parentArea);
+        } else {
+            const auto gap = static_cast<int>(beside->getProperties()[besideProperty]);
+            bounds = bounds.withPosition(edge.getRight() + gap, edge.getCentreY() - bounds.getHeight() / 2).constrainedWithin(parentArea);
+        }
     }
     setBounds(bounds);
     setVisible(true);
@@ -118,7 +123,7 @@ void CustomTooltipWindow::displayTipInternal(juce::Point<int> screenPos, const j
 juce::String CustomTooltipWindow::getTipFor(juce::Component& c)
 {
     // Check if mouse button is down
-    if (!juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown()) {
+    if (explains(&c) || !juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown()) {
         if (auto* ttc = dynamic_cast<juce::TooltipClient*>(&c))
             if (!c.isCurrentlyBlockedByAnotherModalComponent())
                 return ttc->getTooltip();
@@ -187,8 +192,8 @@ void CustomTooltipWindow::timerCallback()
             lastCompChangeTime = now;
 
         const auto showTip = [this, &mouseSource, &mousePos, &newTip, newComp] {
-            if (mouseSource.getLastMouseDownPosition() != lastMousePos) {
-                const auto beside = newComp != nullptr && newComp->getProperties().contains(besideProperty);
+            if (explains(newComp) || mouseSource.getLastMouseDownPosition() != lastMousePos) {
+                const auto beside = newComp != nullptr && (newComp->getProperties().contains(besideProperty) || explains(newComp));
                 displayTipInternal(mousePos.roundToInt(), newTip, ShownManually::no, beside ? newComp : nullptr);
             }
         };
@@ -204,7 +209,7 @@ void CustomTooltipWindow::timerCallback()
             // if there isn't currently a tip, but one is needed, only let it appear after a timeout
             if (newTip.isNotEmpty()
                 && newTip != tipShowing
-                && now > lastCompChangeTime + (juce::uint32)millisecondsBeforeTipAppears) {
+                && (explains(newComp) || now > lastCompChangeTime + (juce::uint32)millisecondsBeforeTipAppears)) {
                 showTip();
             }
         }

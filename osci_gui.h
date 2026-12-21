@@ -90,6 +90,7 @@
 #include "components/osci_StopwatchComponent.h"
 #include "components/osci_VolumeComponent.h"
 #include "components/osci_CustomTooltipWindow.h"
+#include "components/osci_HelpMark.h"
 #include "components/osci_ScrollFadeOverlay.h"
 #include "components/osci_SmoothWheel.h"
 #include "components/osci_ScrollFadeViewport.h"
