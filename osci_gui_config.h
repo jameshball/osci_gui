@@ -20,6 +20,12 @@
 #error "OSCI_GUI_ENABLE_CHOWDSP_RESAMPLING cannot be enabled in OSCI_PROPRIETARY_BUILD."
 #endif
 
+// The most Line Intensity goes to. Automation and modulation are stored as a
+// share of it, so an app keeps the one it was released with.
+#ifndef OSCI_GUI_MAX_LINE_INTENSITY
+#define OSCI_GUI_MAX_LINE_INTENSITY 10
+#endif
+
 #ifndef OSCI_GUI_ENABLE_ADVANCED_VISUALISER_FEATURES
 #define OSCI_GUI_ENABLE_ADVANCED_VISUALISER_FEATURES OSCI_PREMIUM
 #endif
